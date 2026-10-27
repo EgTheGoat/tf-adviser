@@ -527,7 +527,7 @@ async function poll(session) {
         setTimeout(async () => {
           await cdpKey(_sess, 'Enter', 'Enter', 13).catch(() => {});
           log(`  → Enter 発火`);
-        }, 1500);
+        }, 1000);
       }
     } else {
       // RFI でなくなった（他のレイズが入った等）→ リセット
