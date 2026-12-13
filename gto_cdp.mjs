@@ -178,8 +178,15 @@ const READ_STATE_JS = `
   const anchor = document.querySelector('.seat-anchor--bottom-center');
   if (!anchor) return { error: 'no anchor' };
 
-  const posEl = anchor.querySelector('.bg-emerald-500');
-  const pos = posEl ? posEl.textContent.trim() : null;
+  // ポジションバッジの色は卓種別で変わる（通常: bg-emerald-500 / expert: bg-pink-500 等）ため、
+  // 色クラスではなくテキストで判定する
+  const POSITION_RE = /^(UTG|HJ|MP|CO|BTN|SB|BB)$/;
+  const getPosition = (seat) => {
+    const el = Array.from(seat.querySelectorAll('.seat-info-box span'))
+      .find(sp => POSITION_RE.test(sp.textContent.trim().toUpperCase()));
+    return el ? el.textContent.trim().toUpperCase() : null;
+  };
+  const pos = getPosition(anchor);
 
   const stack = anchor.querySelector('.seat-card-stack');
   const cards = [];
@@ -201,9 +208,9 @@ const READ_STATE_JS = `
   const badges = [];
   document.querySelectorAll('.seat-anchor:not(.seat-anchor--bottom-center)').forEach(seat => {
     const badge = seat.querySelector('.seat-floating-layer .animate-action-pop');
-    const p2 = seat.querySelector('.bg-emerald-500');
+    const p2 = getPosition(seat);
     if (badge && p2) {
-      badges.push({ pos: p2.textContent.trim().toUpperCase(), text: badge.textContent.trim() });
+      badges.push({ pos: p2, text: badge.textContent.trim() });
     }
   });
 
