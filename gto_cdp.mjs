@@ -218,8 +218,11 @@ const READ_STATE_JS = `
   const boardCards = document.querySelectorAll('.table-center span[style*="background-color"]');
   const isPostflop = boardCards.length >= 3;
 
-  const hasTurn = Array.from(document.querySelectorAll('button'))
-    .some(btn => !btn.closest('.seat-anchor') && /^(Fold|Call|Raise|Bet|Check)$/.test(btn.textContent.trim()));
+  // ボタン文言にはショートカット表示が付く場合がある（例: "FoldF", "Call1bbSpc", "Raise2bbEnt"）ため、
+  // 完全一致ではなくクラスと前方一致で判定する。"Fast Fold" は前方一致しないので誤検知しない
+  const hasTurn = !!document.querySelector('.game-action-btn--fold, .game-action-btn--call, .game-action-btn--raise')
+    || Array.from(document.querySelectorAll('button'))
+      .some(btn => !btn.closest('.seat-anchor') && /^(Fold|Call|Raise|Bet|Check)/.test(btn.textContent.trim()));
 
   const hasBetSize = Array.from(document.querySelectorAll('*'))
     .some(el => el.childElementCount === 0 && /^(2\.5|3)(bb)?$/i.test(el.textContent.trim()));
@@ -393,7 +396,7 @@ function scheduleTurnSound(handKey, session) {
     try {
       // 発火時点の DOM を直接確認（ポーリングの遅延を受けない）
       const r = await session.send('Runtime.evaluate', {
-        expression: `Array.from(document.querySelectorAll('button')).some(btn => !btn.closest('.seat-anchor') && /^(Fold|Call|Raise|Bet|Check)$/.test(btn.textContent.trim()))`,
+        expression: `!!document.querySelector('.game-action-btn--fold, .game-action-btn--call, .game-action-btn--raise') || Array.from(document.querySelectorAll('button')).some(btn => !btn.closest('.seat-anchor') && /^(Fold|Call|Raise|Bet|Check)/.test(btn.textContent.trim()))`,
         returnByValue: true,
       });
       if (r?.result?.value === true) { playTurnSound(); log('  [音] 発火'); }
