@@ -290,14 +290,14 @@ function buildRangeChart(rangeKey, currentHand) {
 // ============================================================
 // オーバーレイ注入（CDP経由）
 // ============================================================
-function buildInjectJS(hand, myPos, gto, rangeKey, vsLabel, isBBOption) {
+function buildInjectJS(hand, myPos, gto, rangeKey, vsLabel, isBBOption, pickedAction) {
   const chartHtml = buildRangeChart(rangeKey, hand);
   const subline = `<div style="font-size:16px;color:#64748b;margin-bottom:6px">${myPos}${vsLabel ? ' · ' + vsLabel : ''}</div>`;
   const defaultAction = isBBOption
     ? `<div style="font-size:36px;font-weight:800;color:#94a3b8">▶ 待機中</div>`
     : `<div style="font-size:36px;font-weight:800;color:#64748b">▶ フォールド</div>`;
   const content = gto
-    ? chartHtml + buildContent(hand, myPos, gto, vsLabel)
+    ? chartHtml + buildContent(hand, myPos, gto, vsLabel, pickedAction)
     : `${chartHtml}${subline}
        <div style="font-size:30px;font-weight:800;margin-bottom:8px">${hand || '??'}</div>
        ${defaultAction}`;
@@ -326,18 +326,21 @@ function buildInjectJS(hand, myPos, gto, rangeKey, vsLabel, isBBOption) {
 })()`;
 }
 
-function buildContent(hand, myPos, gto, vsLabel) {
-  const col = ACTION_COLOR[gto.best] || '#fff';
-  const label = ACTION_LABEL[gto.best] || gto.best;
+function buildContent(hand, myPos, gto, vsLabel, pickedAction) {
+  const picked = pickedAction || gto.best;
+  const col = ACTION_COLOR[picked] || '#fff';
+  const label = ACTION_LABEL[picked] || picked;
 
   const bars = Object.entries(gto.freqs)
     .sort((a, b) => b[1] - a[1])
     .map(([act, freq]) => {
       const pct = Math.round(freq * 100);
       const c = ACTION_COLOR[act] || '#94a3b8';
-      const bold = act === gto.best ? 'font-weight:700;' : 'opacity:0.7;';
+      const isPicked = act === picked;
+      const bold = isPicked ? 'font-weight:700;' : 'opacity:0.7;';
+      const marker = isPicked ? ' ◀' : '';
       return `<div style="display:flex;align-items:center;gap:10px;font-size:18px;${bold}">
-  <span style="color:${c};min-width:100px">${ACTION_LABEL[act] || act}</span>
+  <span style="color:${c};min-width:100px">${ACTION_LABEL[act] || act}${marker}</span>
   <div style="flex:1;height:6px;background:rgba(255,255,255,0.1);border-radius:3px">
     <div style="width:${pct}%;height:100%;background:${c};border-radius:3px"></div>
   </div>
@@ -538,7 +541,7 @@ async function poll(session) {
 
     // ページにオーバーレイ注入
     await session.send('Runtime.evaluate', {
-      expression: buildInjectJS(hand, pos.toUpperCase(), gto, rangeKey, vsLabel, isBBOption),
+      expression: buildInjectJS(hand, pos.toUpperCase(), gto, rangeKey, vsLabel, isBBOption, lastPickedAction),
       returnByValue: false,
     });
 
