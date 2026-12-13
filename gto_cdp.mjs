@@ -173,6 +173,25 @@ function createSession(wsUrl) {
 // ============================================================
 // DOM読み取り（CDP経由でページ内JSを実行）
 // ============================================================
+// 自分のターン判定。条件を複数組み合わせる:
+// - ボタン文言にはショートカット表示が付く（"FoldF", "Call1bbSpc", "Raise2bbEnt"）ため前方一致
+// - ターン前は "Fast FoldF" だけがあり、Fold前方一致にも Call/Raise にも当たらない
+// - クラスは call/raise のみ見る（fold クラスは Fast Fold にも付いている可能性があり単独では使わない）
+// - 非表示ボタン（他テーブルのDOM等）は getClientRects で除外する
+const HAS_TURN_JS = `
+(function() {
+  const btns = Array.from(document.querySelectorAll('button'))
+    .filter(btn => !btn.closest('.seat-anchor') && btn.getClientRects().length > 0);
+  const texts = btns.map(btn => btn.textContent.trim());
+  const hasFold = texts.some(t => /^Fold/.test(t));
+  const hasCallOrRaise = texts.some(t => /^(Call|Raise|Check|Bet)/.test(t));
+  const hasActionClass = btns.some(btn =>
+    btn.classList.contains('game-action-btn--call') ||
+    btn.classList.contains('game-action-btn--raise'));
+  return hasActionClass || (hasFold && hasCallOrRaise);
+})()
+`;
+
 const READ_STATE_JS = `
 (function() {
   const anchor = document.querySelector('.seat-anchor--bottom-center');
@@ -218,11 +237,7 @@ const READ_STATE_JS = `
   const boardCards = document.querySelectorAll('.table-center span[style*="background-color"]');
   const isPostflop = boardCards.length >= 3;
 
-  // ボタン文言にはショートカット表示が付く場合がある（例: "FoldF", "Call1bbSpc", "Raise2bbEnt"）ため、
-  // 完全一致ではなくクラスと前方一致で判定する。"Fast Fold" は前方一致しないので誤検知しない
-  const hasTurn = !!document.querySelector('.game-action-btn--fold, .game-action-btn--call, .game-action-btn--raise')
-    || Array.from(document.querySelectorAll('button'))
-      .some(btn => !btn.closest('.seat-anchor') && /^(Fold|Call|Raise|Bet|Check)/.test(btn.textContent.trim()));
+  const hasTurn = ${HAS_TURN_JS};
 
   const hasBetSize = Array.from(document.querySelectorAll('*'))
     .some(el => el.childElementCount === 0 && /^(2\.5|3)(bb)?$/i.test(el.textContent.trim()));
@@ -396,7 +411,7 @@ function scheduleTurnSound(handKey, session) {
     try {
       // 発火時点の DOM を直接確認（ポーリングの遅延を受けない）
       const r = await session.send('Runtime.evaluate', {
-        expression: `!!document.querySelector('.game-action-btn--fold, .game-action-btn--call, .game-action-btn--raise') || Array.from(document.querySelectorAll('button')).some(btn => !btn.closest('.seat-anchor') && /^(Fold|Call|Raise|Bet|Check)/.test(btn.textContent.trim()))`,
+        expression: HAS_TURN_JS,
         returnByValue: true,
       });
       if (r?.result?.value === true) { playTurnSound(); log('  [音] 発火'); }
